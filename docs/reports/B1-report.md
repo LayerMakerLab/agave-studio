@@ -51,7 +51,9 @@ for the Video form.
     Both link to the result's file, which opens in a new tab, and get a text label grouped with the still.
   - A result dropped on a frame joins that frame.
 - **Frames become shots.** Each frame lists as a shot, in reading order. Its text (labels left out) is the prompt. Its
-  first picture is the start image: the result's original `/outputs` file, or for other pictures the board's copy,
+  start image is its first picture, where a picture (a studio picture result, or one drawn or dropped by hand) beats
+  a video or model still and reading order breaks ties (Christian's call, 2026-10-23): the result's original
+  `/outputs` file, or for other pictures the board's copy,
   uploaded with `/api/uploads`. Plain cards are never used. Send to Video switches to Video, fills the prompt and the
   reference tray, and says to check the model and cost and press Generate. It starts no job: the check compares the
   job count before and after.
@@ -187,4 +189,17 @@ Verdict: MERGE. No Important findings; two nits.
 
 Verified by the critic: `onPaste` receives the same `{elements, files}` the scrub checks for both copied-elements formats; image files, text, spreadsheet and mermaid pastes are not blocked; hostile-board.mjs step 5 fails with the old `board.js` and passes with the new; the remaining HTML-through-the-menu gap cannot leak the IP (`DOMParser` loads nothing, the `fetch` is blocked by `connect-src` before DNS); `onLibraryChange` cannot loop; a save without a rev to a case variant still gets 409. On this Mac: 178 passed, 0 failed, 2 ignored; clippy clean; all three browser checks pass with no request off 127.0.0.1.
 
-Open for Christian: whether a studio picture result in a frame should win over a video still that comes before it in reading order (the critic recommends yes, with reading order as the tie-break); whether `main` may carry the public Firebase web key in commit `7f52913`'s history or the branch is squash-merged and `.gitleaksignore` dropped.
+Decided by Christian on 2026-10-23: a picture in a frame wins over a video still, reading order as the tie-break (built on main after the merge; `board.mjs` places the video still in the frame above the picture and checks the picture is sent); the branch was squash-merged into `main` so it never holds the public Firebase web key, and `.gitleaksignore` was dropped.
+
+### After the merge (2026-10-23, on main)
+
+Christian's call: a picture in a frame wins over a video or model still as the shot's start picture; reading order
+breaks ties. `shots()` ranks pictures (a studio picture result, or one drawn or dropped by hand) before stills; plain
+cards still never count. `board.mjs` now places the video still inside the frame, above the picture, and checks the
+picture is what Send to Video uses. README, API.md, CHANGELOG and the Board help text say the rule.
+
+Checks on the Mac against a fresh test gateway: `board.mjs` passed 4 of 5 runs; the one failure was the first run on
+a cold gateway, which did not show a Results card within the check's 15 s wait (the seeded jobs were done). It did
+not come back in the four runs after. `hostile-board.mjs` and `untitled-boards.mjs` pass. Note for the Mac: with
+many old fake results in `data/fake-providers` (129, 63 of them videos) the check reports aborted video loads
+(`net::ERR_ABORTED`) as problems; run it against a fresh test folder.

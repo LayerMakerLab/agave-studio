@@ -244,8 +244,9 @@ In the studio: results go on a board as pictures shrunk to 1600 px on the long s
 JPEG where the browser cannot write WebP); a video goes on as a still from 0.5 s in (a third of the way into shorter
 clips; a plain card if no frame can be read within 10 s), a 3D model as its thumbnail, and either (or a result with no
 picture) links back to its file and has a label grouped with it. Each frame on a board is a shot: its words (text
-inside the frame, top to bottom and left to right, labels left out) are the prompt and its first picture is the start
-picture (the result's own /outputs file when it came from the studio, else the board's copy, saved through POST
+inside the frame, top to bottom and left to right, labels left out) are the prompt and its start picture is the first
+picture in that order, where a picture (a studio picture result, or one drawn or dropped by hand) beats a video or
+model still (the result's own /outputs file when it came from the studio, else the board's copy, saved through POST
 /api/uploads). "Send to Video" fills the Video form with them and runs nothing; the job starts only with Generate. A
 board shows only embedded pictures (PNG, JPEG, WebP, GIF or SVG data: URLs): a picture whose file is anything else,
 every iframe and every web embed are left out when a board opens, is dropped on the canvas or changes, and the page

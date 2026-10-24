@@ -6,8 +6,9 @@
   in `web/vendor/excalidraw/` with every font it loads; nothing comes from a CDN). New, open, save, rename and delete
   boards, saved as `data/boards/<name>.excalidraw`; a board switched away from keeps its unsaved changes. Drag a
   finished result onto the board (or press Place): pictures go on shrunk to 1600 px, videos and 3D models as a still
-  with a label and a link to the file. Each frame is a shot, with the frame's words as the prompt and its first
-  picture as the start picture; Send to Video fills the Video form and runs nothing. New routes: `/api/boards`,
+  with a label and a link to the file. Each frame is a shot, with the frame's words as the prompt and its picture as
+  the start picture (a picture beats a video still; reading order breaks ties); Send to Video fills the Video form and
+  runs nothing. New routes: `/api/boards`,
   `/api/boards/load`, `/api/boards/save`, `/api/boards/rename`, `/api/boards/delete` (docs/API.md, "Boards").
   `vendor-src/excalidraw/build.sh` rebuilds the bundle byte for byte. Not yet: SVG export embeds whole fonts (the
   page policy blocks Excalidraw's font subsetter, which logs two console errors), Mermaid diagrams and web embeds

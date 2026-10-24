@@ -762,8 +762,12 @@ function shots() {
     const inside = all.filter((e) => e.frameId === f.id);
     const prompt = inside.filter((e) => e.type === 'text' && !(e.customData && e.customData.agave && e.customData.agave.label)).sort(readingOrder)
       .map((e) => (e.originalText || e.text || '').trim()).filter(Boolean).join('\n');
+    // The start picture: a picture (a studio picture result, or one drawn or dropped by hand) beats a video or
+    // model still; reading order breaks ties. Plain cards (no real still) never count.
+    const isStill = (e) => !!(e.customData && e.customData.agave && e.customData.agave.kind !== 'image' && e.customData.agave.still === true);
     const img = inside.filter((e) => e.type === 'image' && e.fileId && files[e.fileId]
-      && !(e.customData && e.customData.agave && e.customData.agave.still === false)).sort(readingOrder)[0] || null;
+      && !(e.customData && e.customData.agave && e.customData.agave.still === false))
+      .sort((a, b) => (isStill(a) - isStill(b)) || readingOrder(a, b))[0] || null;
     return { id: f.id, name: (f.name || '').trim() || `Shot ${i + 1}`, prompt, image: img, file: img ? files[img.fileId] : null };
   });
 }
@@ -849,7 +853,7 @@ function buildUi(host) {
       el('aside', { class: 'board-side' }, [
         el('section', { class: 'panel-box', 'aria-labelledby': 'boardShotsTitle' }, [
           el('h3', { id: 'boardShotsTitle' }, ['Shots']),
-          el('p', { class: 'muted small' }, ['Send to Video fills the Video form with the frame\'s words and first picture. Nothing runs until you press Generate.']),
+          el('p', { class: 'muted small' }, ['Send to Video fills the Video form with the frame\'s words and its picture (a picture beats a video still; reading order breaks ties). Nothing runs until you press Generate.']),
           shotsEmpty, shotsList,
         ]),
         el('section', { class: 'panel-box', 'aria-labelledby': 'boardResTitle' }, [

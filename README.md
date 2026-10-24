@@ -32,7 +32,8 @@ show their credit cost). Keys are stored only on your computer, and the app has 
   character sheet to two joined clips). The full price shows first and every paid step waits for your click.
 - **Board:** a whiteboard with the real [Excalidraw](https://excalidraw.com) editor, shipped with the studio (it works
   offline). Sketch, drag finished pictures, videos and 3D models onto it, and save and reopen boards (they are
-  `.excalidraw` files in `data/boards/`). Draw a frame around each shot: its words and first picture list as a shot,
+  `.excalidraw` files in `data/boards/`). Draw a frame around each shot: its words and its picture list as a shot (a
+  picture beats a video still; reading order breaks ties),
   and Send to Video fills the Video form with them. Nothing runs until you press Generate. Not yet: SVG export
   embeds whole fonts (the page policy blocks Excalidraw's font subsetter), Mermaid diagrams and web embeds are not
   included, and video stills have not been checked in desktop Chrome or Safari.

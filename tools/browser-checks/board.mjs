@@ -48,18 +48,15 @@ await page.keyboard.type('Slow push in on the fox as snow falls');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
 
-// Drag the fox picture into the frame; Place the video below the frame. Place puts a result in the middle of the
-// view, which is inside the frame here, so the view is scrolled down first: a video still in the frame would be the
-// shot's first picture wherever the browser can read the video (desktop Chrome on a Mac can; Linux Chromium cannot).
+// Drag the fox picture into the frame, then Place the video: Place puts a result in the middle of the view, which is
+// inside the frame here and above the fox in reading order. Where the browser can read the video (desktop Chrome on a
+// Mac can; Linux Chromium cannot) its still is a real frame, and the shot must still send the picture, not the still.
 await page.locator('.board-res').filter({ hasText: 'fox' }).first().dragTo(page.locator('.board-canvas'), { targetPosition: { x: 650, y: 360 } });
 await page.waitForFunction(() => document.querySelector('.board-note').textContent.startsWith('Placed the picture'), null, { timeout: 15000 });
 check(/in the frame/.test(await note()), 'a dragged picture lands in the frame');
-await page.mouse.move(box.x + 650, box.y + 360);
-await page.mouse.wheel(0, 700);
-await page.waitForTimeout(300);
 await page.locator('.board-res').filter({ hasText: 'waves' }).first().getByRole('button', { name: 'Place' }).click();
-await page.waitForFunction(() => /still of the video/.test(document.querySelector('.board-note').textContent), null, { timeout: 20000 });
-check((await note()).startsWith('Placed a still of the video;'), 'a placed video lands outside the frame');
+await page.waitForFunction(() => /still of the video|video as a card/.test(document.querySelector('.board-note').textContent), null, { timeout: 20000 });
+check(/in the frame/.test(await note()), 'a placed video lands in the frame too');
 await page.mouse.move(box.x + 650, box.y + 360);
 await page.mouse.wheel(0, -700);
 await page.waitForTimeout(600);
