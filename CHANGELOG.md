@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Homepage: its headline font (Anybody) ships in `web/assets/fonts` like the others, so the homepage no longer loads
+  anything from Google Fonts. The font is preloaded, so on a normal connection the headline is already in it at
+  first paint (layout shift on the layermakerlab.com copy: 0.20 before, 0.06 after; unchanged on a slow connection).
 - Board: a Board entry in the rail opens a whiteboard with the real Excalidraw editor (0.18.1, bundled with React 18.3.1
   in `web/vendor/excalidraw/` with every font it loads; nothing comes from a CDN). New, open, save, rename and delete
   boards, saved as `data/boards/<name>.excalidraw`; a board switched away from keeps its unsaved changes. Drag a

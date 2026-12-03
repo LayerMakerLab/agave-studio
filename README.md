@@ -114,8 +114,8 @@ These need macOS 14 or later and Xcode's Swift tools.
 - The Playground reads fal's model list, each model's form and its price from api.fal.ai, sending your fal key with
   those reads when one is set (fal allows more of them with a key). The model pictures in the list load in your browser
   from the addresses fal gives for them (fal's servers and Google Cloud Storage), with no referrer.
-- No analytics, no telemetry, no account. The studio's fonts ship with it; the homepage
-  (`web/index.html`, not the studio) loads its headline font from Google Fonts. The studio's page policy lets it call
+- No analytics, no telemetry, no account. The fonts ship with it, the homepage's headline font included, so
+  nothing loads from Google Fonts. The studio's page policy lets it call
   only itself, so the 3D viewer cannot fetch Draco or KTX2 decoders: a compressed model does not display
   (`web/vendor/README.md`).
 - The `data/` folder (outputs, job history) is owner-only on disk. While the gateway runs, any program on this

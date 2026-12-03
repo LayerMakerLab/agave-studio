@@ -78,5 +78,4 @@ it. Nothing on the page comes from anywhere else.
   clip is that step's own output, resized for the web. The Product run stopped before its 3D step (Meshy credits), and
   the page says so. The steps show each step's model and list price, as the studio shows them before the first step.
 - Pictures are cropped on the page (CSS `object-fit`); the files themselves are only resized.
-- The display face is Anybody (SIL Open Font License), loaded from Google Fonts. Geist and Geist Mono ship in
-  `web/assets/fonts`.
+- The display face is Anybody (SIL Open Font License). It ships in `web/assets/fonts` with Geist and Geist Mono.

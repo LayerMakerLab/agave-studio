@@ -317,5 +317,5 @@ language to the user's prompt. Preset tables live in C++.
 
 ## Design
 Use `web/css/tokens.css` (graphite, silver, one ember accent). Primary button = `.pill`.
-Fonts: Geist, Geist Mono, Instrument Serif, served from `web/assets/fonts` (`web/css/fonts.css`); the homepage alone also
-loads Anybody from Google Fonts. The board's editor brings its own fonts in `web/vendor/excalidraw/fonts`.
+Fonts: Geist, Geist Mono, Instrument Serif and Anybody (the homepage's display face), served from `web/assets/fonts`
+(`web/css/fonts.css`); nothing loads from Google Fonts. The board's editor brings its own fonts in `web/vendor/excalidraw/fonts`.
