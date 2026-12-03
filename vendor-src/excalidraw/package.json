@@ -8,7 +8,7 @@
     "@excalidraw/excalidraw": "0.18.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "fflate": "0.8.2"
+    "fflate": "0.8.3"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
