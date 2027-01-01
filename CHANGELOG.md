@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Security updates: rustls 0.23.46 in the gateway, and fflate 0.8.4 and nanoid 3.3.20 in the Board bundle. Building the
+  bundle no longer downloads Mermaid, cross-env and what they need (133 fewer packages); the Board never included them.
+- Playground: runs go to the model's own id, so models such as Nano Banana 3 edit no longer answer "not found".
 - Homepage: its headline font (Anybody) ships in `web/assets/fonts` like the others, so the homepage no longer loads
   anything from Google Fonts. The font is preloaded, so on a normal connection the headline is already in it at
   first paint (layout shift on the layermakerlab.com copy: 0.20 before, 0.06 after; unchanged on a slow connection).

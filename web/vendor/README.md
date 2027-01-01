@@ -11,7 +11,7 @@
   bundled with React 18.3.1 and ReactDOM 18.3.1 into one ES module (`excalidraw.js`), its stylesheet
   (`excalidraw.css`) and every font it loads (`fonts/`).
   - Source: npm, exact versions in `vendor-src/excalidraw/package-lock.json`: `@excalidraw/excalidraw` 0.18.1,
-    `react` 18.3.1, `react-dom` 18.3.1, `fflate` 0.8.2, built with `esbuild` 0.28.2 (fetched 2026-10-22).
+    `react` 18.3.1, `react-dom` 18.3.1, `fflate` 0.8.4, built with `esbuild` 0.28.2 (fetched 2026-10-22; `fflate` and `nanoid` updated 2027-01-01).
     `vendor-src/excalidraw/build.sh` rebuilds the folder byte for byte (`npm ci --ignore-scripts`, then `build.mjs`);
     compare with `excalidraw/SHA256SUMS`.
   - License: Excalidraw MIT; the 83 packages in the bundle are MIT, Apache-2.0, ISC, 0BSD (tslib) and CC0-1.0
@@ -24,6 +24,7 @@
   - What the build changes, so the bundle stays within those licences and reaches no network:
     - Mermaid (`@excalidraw/mermaid-to-excalidraw`) is left out: Excalidraw's "Mermaid to Excalidraw" dialog says it
       is not available. Parts of Mermaid's dependency tree are not MIT, Apache-2.0, BSD or ISC, and it is large.
+      `package.json` overrides it and `cross-env` (never run here) with `clsx`, so neither is downloaded to build.
     - `pako` (MIT and Zlib) is replaced by a two-function shim on `fflate` (MIT).
     - Liberation Sans 1.05 (GPL-2.0 with a font exception) is not shipped; Excalidraw only uses it for server-side
       rendering, and the board treats it as a system font.
