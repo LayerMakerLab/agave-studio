@@ -126,7 +126,8 @@ pub struct Field {
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Spec {
     pub id: String,
-    /// Where runs are sent on queue.fal.run: the POST path in fal's schema (it can differ from the catalog id).
+    /// Where runs are sent on queue.fal.run: the catalog id, as on fal's model pages. The path in the catalog's schema
+    /// can name another app (fal-ai/nano-banana-3/edit, which fal answers with "not found"), so it is not used.
     pub submit_path: String,
     pub name: String,
     pub category: String,
@@ -333,14 +334,12 @@ fn compile_field(name: &str, raw: &Value, root: &Value, required: bool) -> Field
     f
 }
 
-/// The POST operation's input schema, the result's output schema, and the POST path, from a fal queue OpenAPI
-/// document. The path is where runs go; for a few models it is not the catalog id (google/nano-banana-2.1/edit posts to
-/// fal-ai/nano-banana-2.1/edit).
-fn io_schemas<'a>(openapi: &'a Value, id: &str) -> (Option<&'a Value>, Option<&'a Value>, Option<String>) {
+/// The POST operation's input schema and the result's output schema, from a fal queue OpenAPI document. The document's
+/// own path is not where runs go: the catalog names an older app for some models (see `Spec::submit_path`).
+fn io_schemas<'a>(openapi: &'a Value, id: &str) -> (Option<&'a Value>, Option<&'a Value>) {
     let paths = openapi.get("paths").and_then(Value::as_object);
     let mut input = None;
     let mut output = None;
-    let mut post_path = None;
     for (path, ops) in paths.into_iter().flatten() {
         if path.contains("/requests/") {
             if path.ends_with("{request_id}") {
@@ -349,11 +348,10 @@ fn io_schemas<'a>(openapi: &'a Value, id: &str) -> (Option<&'a Value>, Option<&'
         } else if path.trim_start_matches('/') == id || input.is_none() {
             if let Some(s) = ops.pointer("/post/requestBody/content/application~1json/schema") {
                 input = Some(s);
-                post_path = Some(path.trim_start_matches('/').to_string());
             }
         }
     }
-    (input.map(|s| resolve(s, openapi)), output.map(|s| resolve(s, openapi)), post_path)
+    (input.map(|s| resolve(s, openapi)), output.map(|s| resolve(s, openapi)))
 }
 
 /// File kinds an output schema can contain: properties that are fal File objects (or lists of them).
@@ -421,10 +419,7 @@ pub fn compile(model: &Value, test_mode: bool) -> Option<Spec> {
         spec.why_not = Some("fal did not publish an input form for this model.".into());
         return Some(spec);
     };
-    let (input, output, path) = io_schemas(openapi, &spec.id);
-    if let Some(p) = path.filter(|p| valid_endpoint(p)) {
-        spec.submit_path = p;
-    }
+    let (input, output) = io_schemas(openapi, &spec.id);
     let Some(input) = input else {
         spec.why_not = Some("fal did not publish an input form for this model.".into());
         return Some(spec);
@@ -1613,8 +1608,8 @@ mod tests {
     }
 
     #[test]
-    fn runs_go_to_the_path_in_fals_schema() {
-        assert_eq!(sample_spec("google/nano-banana-2.1/edit").submit_path, "fal-ai/nano-banana-2.1/edit");
+    fn runs_go_to_the_models_own_id() {
+        assert_eq!(sample_spec("google/nano-banana-2.1/edit").submit_path, "google/nano-banana-2.1/edit");
         assert_eq!(sample_spec("fal-ai/flux/schnell").submit_path, "fal-ai/flux/schnell");
     }
 

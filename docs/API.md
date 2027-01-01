@@ -263,7 +263,7 @@ libraries link are hidden, and a picture's link opens only when it is an /output
 - GET  /api/fal/model?id=<endpoint> -> {"model":Spec}
   Spec = {"id","submit_path","name","category","description","status","thumb","page","runnable":bool,
           "why_not":"..."|null,"note":"..."|null,"outputs":["image"|"video"|"audio"|"model"|"file"],"fields":[Field]}
-  `submit_path` is the POST path in fal's schema, where runs go (for a few models it differs from the catalog id).
+  `submit_path` is where runs go: the catalog id. (The path in the catalog's schema can name another app, so it is not used.)
   400 bad_model_id, 404 unknown_fal_model, and the catalog's 503 and 502.
   Field = {"name","title","description","kind":"text"|"longtext"|"integer"|"number"|"boolean"|"choice"|"media"|
            "medialist"|"json","media":"image"|"video"|"audio"|"file"|null,"required","default","example","choices",
