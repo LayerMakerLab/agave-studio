@@ -1,0 +1,264 @@
+# What each picture and video model Agave offers is good at, gets wrong and wants to read. "Set up the shot" (src/shot.rs)
+# sends the guides of the models that fit to a language model, which picks one, and rewrites the prompt only when asked.
+#
+# Every line says where it comes from:
+#   from = "clips"  Agave's own paid test clips and pictures. What we saw, on few clips: a first check, not a law.
+#   from = "pairs"  the same idea made two ways, judged blind by a person: plain words against a written shot, or an older
+#                   model against a newer one. One take each, so a small lead is a first answer, not a law.
+#   from = "prices" the price and the features in models.toml.
+#   from = <other>  the maker's guide or fal's page listed under [source], in our words. Some of those guides were
+#                   written for a newer version of the same model (Wan, Seedream, Nano Banana, FLUX, GPT Image).
+# kind: pick (when to choose it), follows (what it does well when asked), ignores (what it skips or gets wrong),
+#       write (how to write the prompt; sent only when the person asked for a rewrite).
+# modes: only for these modes; left out, for every mode of the guide's models.
+#
+# A test checks that every picture and video model in models.toml has exactly one guide.
+
+[source]
+prices = { name = "Agave's model list, from fal's pages", url = "gateway/models.toml", checked = "2027-01-01" }
+clips = { name = "Agave test clips and pictures", url = "docs/CAMERA.md", checked = "2027-01-01" }
+pairs = { name = "Agave blind pairs: 25 ideas in plain words against a written shot, 11 on older against newer models", url = "docs/CAMERA.md", checked = "2027-01-01" }
+kling = { name = "Kling AI prompt guide", url = "https://kling.ai/blog/kling-ai-prompt-guide", checked = "2027-01-01" }
+fal-kling = { name = "fal: Kling 3.0 prompting guide", url = "https://blog.fal.ai/kling-3-0-prompting-guide/", checked = "2027-01-01" }
+fal-kling-page = { name = "fal: Kling 3.0 Pro model page", url = "https://fal.ai/models/fal-ai/kling-video/v3/pro/image-to-video", checked = "2027-01-01" }
+kling-4 = { name = "Kling AI: Kling 4.0 user guide", url = "https://kling.ai/quickstart/kling-4-model-user-guide", checked = "2027-01-01" }
+fal-kling-4 = { name = "fal: Kling 4.0 prompting guide", url = "https://fal.ai/learn/devs/kling-4-prompting-guide", checked = "2027-01-01" }
+fal-kling-4-tests = { name = "fal: Happy Wan and Kling 4.0 compared on eight briefs", url = "https://fal.ai/learn/devs/happy-wan-vs-kling-4", checked = "2027-01-01" }
+fal-seedance-26 = { name = "fal: Seedance 2.6 page, with its example prompts", url = "https://fal.ai/seedance-2.6", checked = "2027-01-01" }
+atlas-seedance-26 = { name = "Atlas Cloud: Seedance 2.6 prompt guide, six prompts with their clips", url = "https://www.atlascloud.ai/blog/tips/seedance-2.6-prompt-guide", checked = "2027-01-01" }
+fal-nano-banana-3 = { name = "fal: How to use Nano Banana 3", url = "https://fal.ai/learn/tools/how-to-use-nano-banana-3", checked = "2027-01-01" }
+runware-seedream-55 = { name = "Runware: Seedream 5.5 prompting guide", url = "https://runware.ai/docs/models/bytedance-seedream-5-5/guides/prompting", checked = "2027-01-01" }
+fal-seedance = { name = "fal: Seedance 2.5 prompting guide", url = "https://fal.ai/learn/tools/seedance-2-5-workflows", checked = "2027-01-01" }
+seedance-1 = { name = "ByteDance: Seedance 1.0 Pro prompt guide", url = "https://docs.byteplus.com/en/docs/ModelArk/1631633", checked = "2027-01-01" }
+seedream = { name = "ByteDance: Seedream 4.0-4.5 prompt guide", url = "https://docs.byteplus.com/en/docs/ModelArk/1829186", checked = "2027-01-01" }
+fal-seedream = { name = "fal: Seedream 4.5 prompt guide", url = "https://fal.ai/learn/devs/seedream-v4-5-prompt-guide", checked = "2027-01-01" }
+wan = { name = "Alibaba: Wan prompt guide", url = "https://www.alibabacloud.com/help/en/model-studio/text-to-video-prompt", checked = "2027-01-01" }
+hailuo = { name = "MiniMax: video API reference", url = "https://platform.minimax.io/docs/api-reference/video-generation-i2v", checked = "2027-01-01" }
+veo = { name = "Google: Veo 3.1 prompting guide", url = "https://cloud.google.com/blog/products/ai-machine-learning/ultimate-prompting-guide-for-veo-3-1", checked = "2027-01-01" }
+nano-banana = { name = "Google: Nano Banana 3 prompting guide", url = "https://cloud.google.com/blog/products/ai-machine-learning/ultimate-prompting-guide-for-nano-banana", checked = "2027-01-01" }
+flux = { name = "Black Forest Labs: FLUX.2 prompting guide", url = "https://docs.bfl.ai/guides/prompting_guide_flux2", checked = "2027-01-01" }
+openai = { name = "OpenAI: GPT Image prompting guide", url = "https://developers.openai.com/cookbook/examples/multimodal/image-gen-models-prompting-guide", checked = "2027-01-01" }
+
+# ---------------------------------------------------------------- video
+
+[[guide]]
+id = "kling-3"
+models = ["fal/kling-3-pro-t2v", "fal/kling-3-pro-i2v", "fal/kling-3-standard-t2v", "fal/kling-3-standard-i2v", "fal/kling-o3-i2v"]
+words = [30, 110]
+notes = [
+  { kind = "pick", from = "clips", text = "Take Kling 3.0 Pro: the clips behind these notes were all made with it. Kling 3.0 Standard costs less but has not been tried here, so only when the person wants it cheap." },
+  { kind = "pick", modes = ["i2v"], from = "pairs", text = "The first choice for a fight and for several characters in action: two fighters clashing swords came out better here than on Kling 4.0." },
+  { kind = "pick", modes = ["i2v"], from = "clips", text = "The first choice when a place or a thing moves and no character acts: water, weather, ink, cloth and products moved like the real thing." },
+  { kind = "pick", modes = ["i2v"], from = "prices", text = "The first choice when the person wants the clip silent: it has a sound setting, and it costs less without sound." },
+  { kind = "pick", modes = ["i2v"], from = "clips", text = "The only choice when the camera itself must push in, pull back or orbit, whoever is in the picture: Agave also sends a picture of where the move ends, and that worked in 4 of 4 clips here. It has not been tried on other models." },
+  { kind = "pick", modes = ["t2v"], from = "pairs", text = "The first choice for a clip from words alone. A cheaper model lost to it on the same idea." },
+  { kind = "pick", from = "fal-kling", text = "Good for people talking, for several shots in one clip, and for takes up to 15 seconds." },
+  { kind = "follows", modes = ["i2v"], from = "fal-kling", text = "Treats the picture as an anchor: who is in it, the layout and any lettering stay." },
+  { kind = "follows", from = "fal-kling", text = "Several shots in one clip, each labelled with its framing, like [Shot 1: Wide shot], up to six." },
+  { kind = "follows", from = "fal-kling", text = "Dialogue, when every speaker keeps one fixed name, the action comes before the line, and the voice is described: The detective slides a folder across the table. [Lead Detective, calm low voice]: \"explain this.\"" },
+  { kind = "ignores", modes = ["i2v"], from = "clips", text = "Camera words alone. Asked to dolly in, it stood still twice; asked to track from the side, it led from the front; asked to rack focus, it never did. Use a keyframed camera preset, or keep the camera still and let the subject do the moving." },
+  { kind = "ignores", modes = ["i2v"], from = "clips", text = "An orbit turns for real, but only about 15 degrees." },
+  { kind = "ignores", modes = ["i2v"], from = "clips", text = "A look asked for in words, such as VHS or film noir. The start picture sets the look." },
+  { kind = "ignores", from = "clips", text = "It breaks small parts when a character moves fast or does several things. Quick arm strokes made a baton vanish and grew a second antenna; a bobbing head smeared the face. One slow action kept every part. This is for characters that hold or wear small things." },
+  { kind = "ignores", from = "clips", text = "One big splash hung in the air for four seconds, both times it was tried. Flowing, rippling or spraying water was fine." },
+  { kind = "write", modes = ["i2v"], from = "fal-kling", text = "Write only what happens from the picture on: what moves, how fast, and what the surroundings do. Do not describe the picture again." },
+  { kind = "write", modes = ["i2v"], from = "clips", text = "Give one main action and say how it ends. Slow it down only when the character holds or wears something small. Name small things that must stay, with their number: its one antenna, the headphones stay on." },
+  { kind = "write", modes = ["i2v"], from = "pairs", text = "Give a gesture its full size and let the face join in: raises a hand high and waves, smiling wide. Asked for a small slow wave with the smile kept in place, a character waved a stub with no hand." },
+  { kind = "write", modes = ["i2v"], from = "clips", text = "Say where a face points and that it stays there, or the person may turn away." },
+  { kind = "write", modes = ["t2v"], from = "kling", text = "Plain sentences in this order: the subject, what it visibly does, the place, the framing and camera, the light and mood." },
+  { kind = "write", modes = ["t2v"], from = "fal-kling", text = "Name the main subject at the start and keep calling it the same thing." },
+  { kind = "write", from = "fal-kling-page", text = "With sound on, name the sounds. Write spoken English in lower case, with capitals only for names and acronyms." },
+]
+
+[[guide]]
+id = "kling-4"
+models = ["fal/kling-4-t2v", "fal/kling-4-i2v"]
+words = [30, 150]
+notes = [
+  { kind = "pick", modes = ["i2v"], from = "pairs", text = "The first choice when one person or one character in the picture does something, such as walking, turning, waving, jumping or laughing, and the camera needs no move of its own: it beat Kling 3.0 Pro on both such ideas. Not for a fight, which it lost." },
+  { kind = "pick", modes = ["t2v"], from = "prices", text = "Not tried here from words alone. Only when the person asks for Kling 4 or the newest model, or for a 21:9 frame. Otherwise Kling 3.0 Pro, which costs less." },
+  { kind = "pick", from = "prices", text = "The choice for a take longer than 15 seconds, and for a clip in 4K." },
+  { kind = "pick", from = "kling-4", text = "Its maker says tracking shots and orbits stay steadier than before, and that it takes one shot up to 30 seconds." },
+  { kind = "follows", modes = ["i2v"], from = "fal-kling-4-tests", text = "In fal's own test the product in the start picture stayed the same for the whole clip while a bird landed on it, and the camera stayed locked when asked." },
+  { kind = "follows", from = "kling-4", text = "Push in, pull out, pan, tracking and orbit as camera words, and several shots in one clip." },
+  { kind = "ignores", from = "fal-kling-4-tests", text = "It has no sound switch: all eight of fal's test clips came back with sound. When the person wants a silent clip, warn them or take a model with a sound setting." },
+  { kind = "ignores", modes = ["i2v"], from = "fal-kling-4-tests", text = "Small exact events came out only roughly: a bird left on the other side than asked, and a light stayed on instead of blinking." },
+  { kind = "write", modes = ["i2v"], from = "fal-kling-4", text = "Say what must be preserved from the first frame, then the motion, the camera and how the clip ends." },
+  { kind = "write", modes = ["t2v"], from = "fal-kling-4", text = "For one unbroken take say one continuous shot. Otherwise go shot by shot in order, each with its framing and one main action." },
+]
+
+[[guide]]
+id = "kling-2"
+models = ["fal/kling-2.5-turbo-i2v", "fal/kling-2.5-turbo-t2v", "fal/kling-v2.1-master-t2v"]
+words = [25, 80]
+notes = [
+  { kind = "pick", from = "prices", text = "Only when the person asks for a cheap or quick draft: Kling 2.5 Turbo is silent and does one simple action. Otherwise Kling 3.0." },
+  { kind = "ignores", modes = ["i2v"], from = "clips", text = "Asked to orbit a bowl, it kept the camera still and moved the light instead." },
+  { kind = "write", modes = ["i2v"], from = "fal-kling", text = "Write only what happens from the picture on. One action, one clip, no cuts." },
+  { kind = "write", modes = ["t2v"], from = "kling", text = "Plain sentences: the subject, what it visibly does, the place, the framing, the light and mood." },
+]
+
+[[guide]]
+id = "seedance-2.6"
+models = ["fal/seedance-2.6-t2v", "fal/seedance-2.6-i2v"]
+words = [40, 180]
+notes = [
+  { kind = "pick", from = "prices", text = "New, and not tried here yet: no Agave clip was made with it. Only when the person asks for Seedance 2.6 or the newest Seedance, or for one take longer than 15 seconds with a sound setting. It costs several times what Kling 3.0 Pro costs." },
+  { kind = "follows", from = "fal-seedance-26", text = "One unbroken take in timed stages: One continuous shot, no cuts. 0-3s: ... 3-6s: ... and a line of sound at the end: Audio: ... no music, no voices." },
+  { kind = "follows", from = "atlas-seedance-26", text = "The planned order of shots and camera angles, in the one test read for these notes." },
+  { kind = "ignores", from = "atlas-seedance-26", text = "An exact count on a small detail: asked for one white stripe on a toy car, it drew two." },
+  { kind = "write", modes = ["t2v"], from = "atlas-seedance-26", text = "One main event for each stretch of time. Write what the subject does and what the camera does as separate sentences, and keep the times inside the clip's length." },
+  { kind = "write", modes = ["i2v"], from = "fal-seedance-26", text = "The motion first, then what must keep its exact design." },
+]
+
+[[guide]]
+id = "seedance-2.5"
+models = ["fal/seedance-2.5-t2v", "fal/seedance-2.5-i2v"]
+words = [40, 180]
+notes = [
+  { kind = "pick", from = "fal-seedance", text = "One long unbroken take that goes through stages, 10 to 15 seconds, with the sound made together with the picture. It costs more than Kling, far more at high resolution, so only when the idea needs that." },
+  { kind = "follows", from = "fal-seedance", text = "A sequence written as stages, each with the frame it ends on, or as a timed list: 0 to 4s: ... 4 to 10s: ..." },
+  { kind = "follows", from = "fal-seedance", text = "A locked camera, when told there is no camera movement at any point. Only for action that stays in one place; through several places the camera has to follow." },
+  { kind = "follows", from = "fal-seedance", text = "A spoken line in quotation marks, with matching lips, and sounds named one by one. Say no music when there should be none." },
+  { kind = "ignores", from = "fal-seedance", text = "Any part of a long take you leave unordered, the model orders for you." },
+  { kind = "write", modes = ["t2v"], from = "fal-seedance", text = "For one idea, a few sentences as a director would say them: camera, subject, action, place, look, sound." },
+  { kind = "write", modes = ["i2v"], from = "fal-seedance", text = "Two parts: first the motion, then what the picture already got right and must hold, named one by one: hold his exact face, helmet and the green light from the picture." },
+]
+
+[[guide]]
+id = "seedance-1"
+models = ["fal/seedance-t2v", "fal/seedance-i2v"]
+words = [20, 90]
+notes = [
+  { kind = "pick", from = "seedance-1", text = "Only for a silent shot where the camera must follow words that Kling ignores, such as tracking, panning or trucking sideways." },
+  { kind = "follows", from = "seedance-1", text = "Camera words: push, pull, pan, move left or right, circle around, follow, rise, zoom; and shot sizes from long shot to macro." },
+  { kind = "follows", from = "seedance-1", text = "Several actions, by one or more people, written in the order they happen." },
+  { kind = "follows", modes = ["t2v"], from = "seedance-1", text = "Drawn and made styles: felt, clay, voxel, pixel, line drawing, manga, 3D cartoon." },
+  { kind = "write", modes = ["t2v"], from = "seedance-1", text = "Name the style or the shot size first, then the subject and its actions in order, then the camera." },
+  { kind = "write", modes = ["i2v"], from = "seedance-1", text = "The subject and its actions in order, then the camera and what it ends on." },
+]
+
+[[guide]]
+id = "wan-2.2"
+models = ["fal/wan-t2v", "fal/wan-i2v"]
+words = [20, 90]
+notes = [
+  { kind = "pick", from = "prices", text = "Only when the person asks for a cheap or quick draft: silent, five seconds, one simple action." },
+  { kind = "ignores", from = "wan", text = "Cuts inside a clip, exact lettering, long choreography and named real people all come out badly." },
+  { kind = "write", modes = ["t2v"], from = "wan", text = "The subject with its details, the scene with its details, the motion with its size and speed, then light, shot size, angle and camera, then the style." },
+  { kind = "write", modes = ["i2v"], from = "wan", text = "Only the motion, with its speed, and the camera: camera pushes in, camera moves left, or fixed camera." },
+]
+
+[[guide]]
+id = "hailuo-02"
+models = ["fal/hailuo-02-t2v", "fal/hailuo-02-i2v"]
+words = [15, 80]
+notes = [
+  { kind = "pick", from = "hailuo", text = "Only when the person asks for a cheap or quick draft. It is silent, and takes camera commands in square brackets." },
+  { kind = "pick", modes = ["i2v"], from = "pairs", text = "Its push-in on a stormy sea lost to Kling 3.0 Pro on plain words." },
+  { kind = "follows", from = "hailuo", text = "These commands, more exactly than free words: [Truck left] [Truck right] [Pan left] [Pan right] [Push in] [Pull out] [Pedestal up] [Pedestal down] [Tilt up] [Tilt down] [Zoom in] [Zoom out] [Shake] [Tracking shot] [Static shot]." },
+  { kind = "write", from = "hailuo", text = "Put a command where the move happens in the sentence. Moves at the same time share one bracket, three at most: [Pan left,Pedestal up]. Moves in order follow each other: ...[Push in], then ...[Pull out]." },
+]
+
+[[guide]]
+id = "veo-3.1"
+models = ["fal/veo-3.1-t2v", "fal/veo-3.1-i2v"]
+words = [30, 150]
+notes = [
+  { kind = "pick", from = "veo", text = "People speaking, or exactly timed sound effects, in 8 seconds or less." },
+  { kind = "pick", from = "prices", text = "With sound on it costs more than twice what Kling 3.0 Pro costs." },
+  { kind = "follows", from = "veo", text = "Sound written out: a line in quotation marks after who says it and how, effects after SFX:, and the background after Ambient noise:." },
+  { kind = "follows", from = "veo", text = "Several shots in one clip by time: [00:00-00:02] Medium shot ... [00:02-00:04] Reverse shot ..." },
+  { kind = "write", from = "veo", text = "To leave something out, describe the place without it: a desolate landscape with no buildings or roads, rather than no man-made structures." },
+  { kind = "write", from = "veo", text = "The camera and framing first, then the subject, the action, the place, and last the style, mood and light." },
+]
+
+# ---------------------------------------------------------------- pictures
+
+[[guide]]
+id = "nano-banana"
+models = ["fal/nano-banana", "fal/nano-banana-edit", "gemini/nano-banana-2.1"]
+words = [30, 200]
+notes = [
+  { kind = "pick", modes = ["t2i"], from = "nano-banana", text = "Scenes with several things that must sit in the right place, and pictures with exact colours." },
+  { kind = "pick", modes = ["i2i"], from = "clips", text = "Good at changing one thing and keeping the rest, at putting a character from one picture into another, and at moving the camera back. But when Nano Banana 3 Edit is listed, take that: it won all 4 blind pairs against Nano Banana Edit." },
+  { kind = "follows", from = "nano-banana", text = "A scene told in sentences, camera and film terms, exact colours as HEX values, and lettering in quotation marks." },
+  { kind = "ignores", modes = ["i2i"], from = "clips", text = "Asked for the same scene from another side, it turns the subject instead of moving the camera." },
+  { kind = "follows", modes = ["i2i"], from = "clips", text = "One change with a full list of what stays: everything on the list stayed the same." },
+  { kind = "ignores", modes = ["i2i"], from = "clips", text = "It drifts toward the usual: a short-necked toy animal came back with a long neck, then with an extra leg; an animal character came back with human shoulders. State the unusual shape and the number of limbs as a must." },
+  { kind = "write", from = "clips", text = "When a sign, stamp or label should be blank, say it is plain and smooth with no lettering, or made-up letters can appear on it." },
+  { kind = "write", modes = ["t2i"], from = "nano-banana", text = "The subject, what it does, the place, the composition and the style, as a scene and not a list of keywords. For a real-looking photo, name the camera, the lens, the light and a flaw or two in the textures." },
+  { kind = "write", modes = ["i2i"], from = "nano-banana", text = "First the one change, named by where it is, then a keep clause: keep the face, the pose, the light and the camera angle the same. Change nothing else." },
+  { kind = "write", modes = ["i2i"], from = "pairs", text = "When the change is the weather, the hour or the light, it must land on the subject too: rain wets the jacket and the hair, neon colours the face. Keep who it is, the pose and the framing, and do not write change nothing else. With that line a jacket stayed dry in the rain." },
+  { kind = "write", modes = ["i2i"], from = "nano-banana", text = "With more than one picture, give each a number and a job: image 1 is the room, image 2 is only the chair to put in it." },
+  { kind = "write", modes = ["i2i"], from = "clips", text = "With two or three changes, number them and say that is all of them." },
+]
+
+[[guide]]
+id = "nano-banana-3"
+models = ["fal/nano-banana-3", "fal/nano-banana-3-edit"]
+words = [30, 200]
+notes = [
+  { kind = "pick", modes = ["i2i"], from = "pairs", text = "The first choice for an edit: a new colour or weather, new words on a wall, a thing or a character put in a new place, or two pictures put together. It won all 4 blind pairs against Nano Banana Edit." },
+  { kind = "follows", modes = ["i2i"], from = "pairs", text = "New lettering on a wall came out spelled right, where Nano Banana Edit misspelled it. New snow also lay on the ground and not only in the air." },
+  { kind = "pick", modes = ["t2i"], from = "prices", text = "Not compared here from words alone. Only when the person asks for Nano Banana 3 or the newest model, for 4K, or for a picture with a lot of exact lettering. It costs about twice as much as Nano Banana at 1K." },
+  { kind = "follows", from = "fal-nano-banana-3", text = "Lettering in double quotes with its font, exact colours as HEX values, and an empty part of the frame when told where it is and what colour it has." },
+  { kind = "ignores", from = "fal-nano-banana-3", text = "4K is scaled up from a smaller picture, so it adds size more than detail." },
+  { kind = "write", modes = ["t2i"], from = "nano-banana", text = "The subject, what it does, the place, the composition and the style, as a scene and not a list of keywords." },
+  { kind = "write", modes = ["i2i"], from = "nano-banana", text = "First the one change, named by where it is, then what stays the same. With more than one picture, give each a number and a job." },
+]
+
+[[guide]]
+id = "seedream-4"
+models = ["fal/seedream-4-t2i", "fal/seedream-4-edit"]
+words = [25, 100]
+notes = [
+  { kind = "pick", modes = ["t2i"], from = "pairs", text = "From plain words it beat the newer Seedream 5.5 in 3 of 4 blind pairs." },
+  { kind = "pick", modes = ["t2i"], from = "clips", text = "The first choice for a photo or film still, cheap and good: 23 of 24 first takes were usable, from macro to wide, portraits, neon, storms and a poster with three words on it." },
+  { kind = "follows", modes = ["i2i"], from = "clips", text = "A camera moved about 35 degrees around the subject: it made the real turn. Further round has not been tried here." },
+  { kind = "pick", modes = ["i2i"], from = "clips", text = "The choice for seeing the same scene from another side, and for changing the look of a whole picture." },
+  { kind = "write", modes = ["t2i"], from = "pairs", text = "Details added to a simple subject get overdone. Visible layer lines turned a 3D printed planter into thick ridges, and a little robot given a dented body and one glowing eye lost to the plain words. Name the subject as the person did." },
+  { kind = "follows", from = "fal-seedream", text = "Light, lens and composition words, and the style of a photo, a painting or a drawing. What comes first counts most." },
+  { kind = "ignores", from = "fal-seedream", text = "Very long prompts confuse it. Precise and short beats ornate." },
+  { kind = "ignores", modes = ["t2i"], from = "clips", text = "A crowd named only by the things it carries. A crosswalk full of umbrellas came back with umbrellas lying on an empty street; say who holds them." },
+  { kind = "ignores", modes = ["i2i"], from = "clips", text = "A faint look such as VHS hardly shows; a strong one such as film noir does." },
+  { kind = "write", modes = ["t2i"], from = "seedream", text = "Sentences, not keywords: the subject, what it does, the place, then style, colour, light and composition. Say what the picture is for when it matters. Lettering goes in double quotation marks." },
+  { kind = "write", modes = ["i2i"], from = "seedream", text = "One clear instruction that names its target, never it or that one, then what stays the same. With several pictures, say what to take from Image 1 and what from Image 2." },
+]
+
+[[guide]]
+id = "seedream-5.5"
+models = ["fal/seedream-5.5-t2i", "fal/seedream-5.5-edit"]
+words = [25, 200]
+notes = [
+  { kind = "pick", modes = ["t2i"], from = "pairs", text = "From plain words it lost 3 of 4 blind pairs to Seedream 4. Only when the person asks for Seedream 5.5 or the newest model, or for a 4K picture." },
+  { kind = "pick", modes = ["i2i"], from = "prices", text = "Its edits have not been tried here. Only when the person asks for Seedream 5.5." },
+  { kind = "follows", from = "runware-seedream-55", text = "Each thing it is told about the setting, the light, the lens and the framing, and lettering in double quotes with its place, type and colour." },
+  { kind = "ignores", from = "runware-seedream-55", text = "What a short idea leaves open, such as the place, the light and the lens, it fills with its own usual choice." },
+  { kind = "write", modes = ["t2i"], from = "runware-seedream-55", text = "What the picture is for, then the subject, the place, the light, the lens and the framing, each in its own clause. With lettering, end on no other text." },
+  { kind = "write", modes = ["i2i"], from = "seedream", text = "One clear instruction that names its target, then what stays the same. With several pictures, say what to take from Image 1 and what from Image 2." },
+]
+
+[[guide]]
+id = "flux"
+models = ["fal/flux-schnell", "replicate/flux-schnell", "bfl/flux-pro-1.1", "bfl/flux-2-pro"]
+words = [20, 80]
+notes = [
+  { kind = "pick", from = "flux", text = "FLUX.2 [pro] suits photos, clean lettering and exact brand colours." },
+  { kind = "pick", from = "prices", text = "FLUX schnell only when the person asks for a cheap or quick draft." },
+  { kind = "ignores", from = "pairs", text = "FLUX schnell miscounts: asked for one cabin it drew two." },
+  { kind = "follows", from = "flux", text = "A named camera, lens and film stock gives a more real photo than the words professional photo. On FLUX.2, exact colours as HEX values after the word color." },
+  { kind = "ignores", from = "flux", text = "FLUX.2 takes no negative prompt. Say what is there, never what is not." },
+  { kind = "write", from = "flux", text = "The subject first, then its action, the style, and the place and light. What comes first counts most. Lettering goes in quotation marks with its place, style and size." },
+]
+
+[[guide]]
+id = "gpt-image-2.5"
+models = ["openai/gpt-image-2.5-flare", "openai/gpt-image-2.5-sunburst"]
+words = [30, 200]
+notes = [
+  { kind = "pick", from = "openai", text = "Posters, ads, diagrams, interface mock-ups and anything with a lot of exact lettering. Flare is the quick one, Sunburst the one for detail and demanding layouts." },
+  { kind = "follows", from = "openai", text = "Long exact instructions: where each thing sits, body framing, gaze, how hands hold things, and what to leave out." },
+  { kind = "write", from = "openai", text = "Say what the picture is for, then the scene, the subject, the details and the limits. Say photorealistic when it must look like a photo." },
+  { kind = "write", from = "openai", text = "Put each piece of lettering in quotation marks with its place and type, say it appears exactly once, and say there is no other text." },
+]

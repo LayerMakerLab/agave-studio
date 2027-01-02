@@ -17,6 +17,7 @@ mod promptcraft;
 mod providers;
 mod reframe;
 mod setup;
+mod shot;
 mod speech;
 mod state;
 mod studio;

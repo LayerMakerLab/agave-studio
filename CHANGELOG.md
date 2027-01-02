@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- New models in the composer: Kling 4.0 and Seedance 2.6 (words or a picture to video, up to 30 seconds and 4K), Nano
+  Banana 3 and Seedream 5.5 (pictures and edits, up to 4K). Their fields and prices are from fal's pages. In 11
+  blind pairs Nano Banana 3 won all 4 edits, Kling 4.0 won 2 of 3 clips from a picture, and Seedream 4 won 3 of 4
+  pictures against Seedream 5.5 (docs/CAMERA.md). Seedance 2.6 has not been run here yet. An edit model that bills each
+  picture you send now has that in its price.
+- Set up the shot: type a plain idea, and a language model on your fal key (Claude Haiku 5.5, 1¢, or 3¢ with pictures)
+  picks the model, its settings and a keyframed camera move, and warns you before you pay when that model is likely to get
+  part of the idea wrong. Your words stay as you typed them. "Rewrite my words" also writes a longer prompt; it is off,
+  because in 25 blind pairs a rewrite did no better than the plain words (docs/CAMERA.md). Undo puts the form back, and
+  Keep my model sets up the one you picked. It works from `gateway/guides.toml`: for every picture and video model, what
+  it follows, what it ignores or gets wrong and how to word it, from the makers' guides and Agave's own test clips, each
+  line with its source. New routes: GET and POST `/api/shot` (docs/API.md, "Set up the shot"). Calls are in the spend log
+  and the Spending panel.
 - Security updates: rustls 0.23.46 in the gateway, and fflate 0.8.4 and nanoid 3.3.20 in the Board bundle. Building the
   bundle no longer downloads Mermaid, cross-env and what they need (133 fewer packages); the Board never included them.
 - Playground: runs go to the model's own id, so models such as Nano Banana 3 edit no longer answer "not found".

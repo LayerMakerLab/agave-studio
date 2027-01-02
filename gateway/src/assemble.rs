@@ -304,10 +304,21 @@ pub(crate) async fn keyframe_frames(ctx: &Ctx, start: &str, end: EndFrom<'_>) ->
 /// The start picture decoded once, upright (EXIF rotation applied where this ffmpeg supports it), as a JPEG data
 /// URI. A view move's edit gets this frame, so the edit and the video's start picture are the same picture.
 pub(crate) async fn upright_picture(ctx: &Ctx, start: &str) -> PResult<String> {
-    let failed = || ProviderError::Failed("The camera move could not read the start picture".into());
+    let (unreadable, wrong_type) = ("The camera move could not read the start picture", "A keyframed camera move needs a PNG, JPEG or WebP start picture");
+    picture_jpeg(ctx, start, "format=yuvj444p", unreadable, wrong_type).await
+}
+
+/// A picture as a JPEG data: URI, upright and at most `side` pixels wide and high, for a language model to look at.
+pub(crate) async fn small_picture(ctx: &Ctx, src: &str, side: u32) -> PResult<String> {
+    let vf = format!("scale='min({side},iw)':'min({side},ih)':force_original_aspect_ratio=decrease,format=yuvj420p");
+    picture_jpeg(ctx, src, &vf, "The picture could not be read", "The picture must be a PNG, JPEG or WebP").await
+}
+
+/// One picture through ffmpeg's `vf` to a JPEG data: URI. Only a real PNG, JPEG or WebP reaches ffmpeg.
+async fn picture_jpeg(ctx: &Ctx, start: &str, vf: &str, unreadable: &str, wrong_type: &str) -> PResult<String> {
+    let failed = || ProviderError::Failed(unreadable.into());
     let (bytes, _) = media::load_image(ctx, start).await?;
-    let (ext, demuxer) = picture_demuxer(&bytes)
-        .ok_or_else(|| ProviderError::Failed("A keyframed camera move needs a PNG, JPEG or WebP start picture".into()))?;
+    let (ext, demuxer) = picture_demuxer(&bytes).ok_or_else(|| ProviderError::Failed(wrong_type.into()))?;
     let work = keyframe_work(ctx).await.map_err(|_| failed())?;
     // Distinct names: a JPEG start picture would otherwise be read and overwritten as the same file.
     let (src, out) = (work.join(format!("src.{ext}")), work.join("out.jpg"));
@@ -316,7 +327,7 @@ pub(crate) async fn upright_picture(ctx: &Ctx, start: &str) -> PResult<String> {
         run(Command::new("ffmpeg")
             .args(["-y", "-v", "error", "-protocol_whitelist", "file", "-f", demuxer, "-i"])
             .arg(&src)
-            .args(["-vf", "format=yuvj444p", "-frames:v", "1", "-q:v", "2", "-protocol_whitelist", "file"])
+            .args(["-vf", vf, "-frames:v", "1", "-q:v", "2", "-protocol_whitelist", "file"])
             .arg(&out))
         .await
         .map_err(|_| failed())?;

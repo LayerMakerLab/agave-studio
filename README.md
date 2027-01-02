@@ -26,6 +26,10 @@ show their credit cost). Keys are stored only on your computer, and the app has 
 
 - **Generate:** text to image, image to image, text to video, image to video, voice, and image to 3D, from one
   queue. `gateway/models.toml` lists the composer's models.
+- **Set up the shot:** type a plain idea and a language model (Claude Haiku 5.5 on fal) picks the model and its settings
+  from what Agave knows about each one (`gateway/guides.toml`, each line with its source), and warns you when that model
+  is likely to get part of it wrong. It costs 1¢ on your fal key, or 3¢ with pictures. Your words stay as you typed them
+  unless you tick Rewrite my words, and Undo puts the form back. Nothing is generated until you press Generate.
 - **Direct:** 20 camera moves, 10 looks, a prompt library, and Elements: saved characters or products you call
   with `@tag`.
 - **Pipelines:** Library flows that run several steps in a row (product photo to hero still, video and 3D model;
@@ -109,7 +113,9 @@ These need macOS 14 or later and Xcode's Swift tools.
 
 - Keys stay in `config/keys.env` on your computer; the studio writes that file with mode 0600 and never sends a
   saved key back.
-- Prompts and files go only to the provider you pick, using your key.
+- Prompts and files go only to the provider you pick, using your key. Set up the shot, when you press it, sends your idea,
+  the form's pictures (shrunk), the words of the @Elements in the idea and your project look to fal, which runs the
+  language model.
 - Captions and transcripts run locally.
 - The Playground reads fal's model list, each model's form and its price from api.fal.ai, sending your fal key with
   those reads when one is set (fal allows more of them with a key). The model pictures in the list load in your browser

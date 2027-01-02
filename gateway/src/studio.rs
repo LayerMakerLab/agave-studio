@@ -283,7 +283,7 @@ impl Studio {
     /// order the tags appear (each element once). An @ right after a letter or digit (an email) and
     /// unknown tags are left as they are.
     pub fn expand(&self, prompt: &str) -> (String, Vec<String>) {
-        let (out, groups) = self.expand_with(prompt, false);
+        let (out, groups, _) = self.expand_with(prompt, false);
         let mut images: Vec<String> = Vec::new();
         for img in groups.into_iter().flatten() {
             if !images.contains(&img) {
@@ -297,10 +297,17 @@ impl Studio {
     /// element with pictures becomes @Element1, @Element2... in the order the tags first appear, and its
     /// pictures come back as one group per element. An element without pictures is named, as in expand.
     pub fn expand_elements(&self, prompt: &str) -> (String, Vec<Vec<String>>) {
-        self.expand_with(prompt, true)
+        let (out, groups, _) = self.expand_with(prompt, true);
+        (out, groups)
     }
 
-    fn expand_with(&self, prompt: &str, numbered: bool) -> (String, Vec<Vec<String>>) {
+    /// The tags of the saved elements a prompt uses, in the order they first appear.
+    pub fn tags_in(&self, prompt: &str) -> Vec<String> {
+        self.expand_with(prompt, false).2
+    }
+
+    /// The prompt with its tags replaced, the pictures per element, and the tags used.
+    fn expand_with(&self, prompt: &str, numbered: bool) -> (String, Vec<Vec<String>>, Vec<String>) {
         let f = self.lock();
         let chars: Vec<char> = prompt.chars().collect();
         let mut out = String::with_capacity(prompt.len());
@@ -350,7 +357,7 @@ impl Studio {
         if numbered {
             groups.retain(|g| !g.is_empty());
         }
-        (out, groups)
+        (out, groups, used.into_iter().map(String::from).collect())
     }
 }
 

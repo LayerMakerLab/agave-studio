@@ -245,6 +245,17 @@ a.mode { text-decoration: none; }
 /* Camera moves on a model that takes an end picture: keyframed or words only */
 .camera-hint { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-3); }
 .camera-hint[hidden] { display: none; }
+/* Set up the shot: a plain idea gets a model, its settings and a warning; rewriting the words is a choice */
+.shot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; }
+.shot-row[hidden] { display: none; }
+.shot-write { cursor: pointer; color: var(--silver-1); border-color: rgba(235, 232, 226, 0.3); }
+.shot-write:disabled { opacity: 0.6; cursor: progress; }
+.shot-keep { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); cursor: pointer; }
+.shot-keep input { margin: 0; accent-color: var(--ember); }
+.shot-note { margin: 0; flex: 1 1 260px; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
+.shot-note:empty { display: none; }
+.shot-note.warn { color: var(--warn); }
+.shot-note.err { color: var(--err); }
 /* Looks on image to video: the offer to put the look on the start picture first */
 .look-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; font-size: 13px; color: var(--ink-2); }
 .look-ask[hidden] { display: none; }

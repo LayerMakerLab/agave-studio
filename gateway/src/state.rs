@@ -13,6 +13,7 @@ use crate::pipelines::PipelineStore;
 use crate::playground;
 use crate::promptcraft::{self, PresetCatalog};
 use crate::providers::Fake;
+use crate::shot::Writer;
 use crate::studio::Studio;
 
 pub struct Paths {
@@ -21,6 +22,8 @@ pub struct Paths {
     pub jobs_file: PathBuf,
     pub outputs_dir: PathBuf,
     pub models_file: PathBuf,
+    /// How to write for each model (shot.rs).
+    pub guides_file: PathBuf,
     pub studio_file: PathBuf,
     pub pipelines_file: PathBuf,
     /// Saved boards, one .excalidraw file each.
@@ -41,6 +44,7 @@ impl Paths {
             jobs_file: data.join("jobs.json"),
             outputs_dir: data.join("outputs"),
             models_file: crate_dir.join("models.toml"),
+            guides_file: crate_dir.join("guides.toml"),
             studio_file: data.join("studio.json"),
             pipelines_file: data.join("pipelines.json"),
             boards_dir: data.join("boards"),
@@ -63,6 +67,8 @@ pub struct AppState {
     pub boards: Boards,
     /// Playground: fal catalog, model forms and prices (cached in memory).
     pub playground: Arc<playground::Cache>,
+    /// "Set up the shot": the model guides (guides.toml) and its limit on paid calls at once.
+    pub shot: Arc<Writer>,
     /// Test mode: every model is answered by a local fake provider (no network, no key, no cost). Only set
     /// when the gateway starts with AGAVE_FAKE_PROVIDERS=1, or by unit tests.
     pub fake: Option<Arc<Fake>>,
@@ -104,6 +110,7 @@ impl AppState {
 
     fn build(paths: Paths, keys: KeyStore) -> Result<Self, String> {
         let registry = Registry::load(&paths.models_file)?;
+        let shot = Writer::load(&paths.guides_file, &registry)?;
         let presets = promptcraft::presets()?;
         let jobs = JobStore::load(paths.jobs_file.clone())?;
         let studio = Studio::load(paths.studio_file.clone())?;
@@ -129,6 +136,7 @@ impl AppState {
             pipelines,
             boards: Boards::new(paths.boards_dir.clone()),
             playground: Arc::new(playground::Cache::new(false)),
+            shot: Arc::new(shot),
             fake: None,
             allowed_hosts: Arc::new(hosts),
             allowed_origins: Arc::new(origins),
@@ -161,6 +169,7 @@ impl AppState {
             jobs_file: dir.join("jobs.json"),
             outputs_dir: dir.join("outputs"),
             models_file: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("models.toml"),
+            guides_file: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("guides.toml"),
             studio_file: dir.join("studio.json"),
             pipelines_file: dir.join("pipelines.json"),
             boards_dir: dir.join("boards"),
@@ -212,6 +221,7 @@ mod tests {
                 jobs_file: dir.join("jobs.json"),
                 outputs_dir: dir.join("outputs"),
                 models_file: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("models.toml"),
+                guides_file: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("guides.toml"),
                 studio_file: dir.join("studio.json"),
                 pipelines_file: dir.join("pipelines.json"),
                 boards_dir: dir.join("boards"),

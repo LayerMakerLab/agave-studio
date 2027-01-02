@@ -19,7 +19,8 @@ a browser gets the cookie like any page. GETs need no cookie.
            "modality":"video"|"image"|"audio"|"3d","modes":["t2v","i2v","t2i","i2i","tts","i23d"],
            "params":{"aspect":["16:9","9:16","1:1"],"duration":[5,10],"resolution":["720p","1080p"],"audio":[true,false]},
            "key":"FAL_KEY","ready":true|false,"max_refs":0,"max_elements":0,"end_frame":false,
-           "price":{"per":"second","usd":0.168,"by_resolution":{},"by_audio":{"on":0.168,"off":0.112}}|null}
+           "price":{"per":"second","usd":0.168,"by_resolution":{},"by_audio":{"on":0.168,"off":0.112},
+                    "per_ref":0}|null}   (per_ref: added for each picture sent along)
   The first value of each params list is the model's default.
 - GET  /api/presets -> {"camera":[{"id":"dolly_in","name":"Dolly in","group":"push","keyframe":{"kind":"crop"}}], "styles":[{"id":"film_35","name":"35mm film"}]}
 - GET  /api/keys -> {"keys":[{"env":"FAL_KEY","provider":"fal.ai","set":true,"docs":"https://...","reads_only":false}]}
@@ -32,6 +33,11 @@ a browser gets the cookie like any page. GETs need no cookie.
 - POST /api/generate {"model":"fal/...","mode":"t2v","prompt":"...","camera":"dolly_in","style":"film_35",
                       "aspect":"16:9","duration":5,"resolution":"1080p","seed":null,"image_url":null}
   -> 202 {"job":Job}   | 412 {"error":"missing_key","key":"FAL_KEY"} | 400 {"error":"..."}
+- GET  /api/shot -> {"ready":true,"writer":"Claude Haiku 5.5","usd":{"text":0.01,"pictures":0.03},"max_pictures":4}
+- POST /api/shot {"idea":"...","mode":"t2i"|"i2i"|"t2v"|"i2v","image_urls":[...],"model":null,"rewrite":false,"camera":null,"style":null}
+  -> {"shot":{"model","mode","prompt","camera","aspect","duration","resolution","audio","why","warning"},"usd":0.01,
+      "test":false}
+  Sets up one shot and generates nothing. See "Set up the shot".
 - GET  /api/jobs -> {"jobs":[Job]}      GET /api/jobs/:id -> {"job":Job}
   Job = {"id":"j_...","model":"...","mode":"t2v","prompt":"<final prompt>","status":"queued"|"running"|"done"|"failed",
          "progress":0..1|null,"outputs":[{"url":"...","kind":"video"|"image"|"audio"|"model"}],"error":null|"...",
@@ -46,6 +52,27 @@ a browser gets the cookie like any page. GETs need no cookie.
   the price their page shows.
   A fal job also keeps `request_id` (fal's id for the request), and once fal's billing reports it, `charged_usd` and
   `charged_nano` (what fal charged, in dollars and in fal's exact nano dollars). See "What fal charged".
+
+## Set up the shot
+POST /api/shot (gateway/src/shot.rs) turns a plain idea into a model and its settings. The gateway works out which models
+can take the request (mode, number of pictures and @Elements, a saved key), and sends a language model on fal
+(`fal-ai/any-llm`, or `fal-ai/any-llm/vision` with pictures; FAL_KEY) what `gateway/guides.toml` says about those models,
+their prices and allowed settings, with the idea, the words of its @Elements, the project look and the camera move and
+look already picked. `model` keeps that model. Pictures go shrunk to 1024 px; an @Element's are not sent.
+`prompt` in the answer is the idea as sent (1 to 2000 characters), unless the request has `"rewrite": true`: then the
+language model writes it (idea up to 1500 characters). `warning` is one sentence for the person when the picked model is
+likely to get part of the idea wrong, else null.
+The answer is checked, never trusted: the model must be one of those offered, a rewritten prompt 1 to 2000 characters,
+and its @tags exactly the idea's, or the whole answer is refused. A setting the model does not list is dropped (null:
+leave the form's own). `camera` is only ever a keyframed move on a model with `end_frame`, and never replaces one sent.
+- Before anything is paid: 400 prompt_required | prompt_too_long | unsupported_mode | invalid_image_url |
+  image_url_required | refs_need_image_mode | too_many_refs | unknown_camera | unknown_style | no_model_fits |
+  picture_unreadable; 409 still_first; 412 missing_key; 429 shot_busy (two at once at most).
+- 502 {"error":"writer_refused","status":403}: fal refused it, so nothing was charged (status 0: fal not reached).
+- 502 {"error":"bad_answer","usd"} and 504 {"error":"writer_lost","usd"}: it may have been charged.
+Each call is sent once, never retried, and adds a line to the spend log with a `job` of `s_...`, model
+`fal:fal-ai/any-llm` and fal's list price; the line holds no words. The Spending panel counts them as "Set up the shot" at
+that price (they are not matched with fal's billing). Test mode answers locally.
 
 ## Spend log
 `data/spend.jsonl` (test mode: `data/fake-providers/spend.jsonl`, every line `"test":true`): one line per job a
@@ -108,7 +135,7 @@ picture edit (its own request, inside the page's estimate) is not in the charge.
   (edit recipe with no change) | 409 still_first (t2v while the project's still-first rule is on; make a still, then
   i2v). Models with `max_elements` (Kling 3.0 image to video) take a start picture and @tagged Elements side by side:
   each Element with pictures becomes @Element1, @Element2... in the words and goes to fal as `elements` (400
-  {"error":"too_many_element_tags","max","got"} past the limit). Models with `end_frame` (Kling 3.0 image to video)
+  {"error":"too_many_element_tags","max","got"} past the limit). Models with `end_frame` (Kling 3.0 and 4.0 image to video)
   get keyframed camera moves (docs/CAMERA.md): Dolly in and Crash zoom send the start picture and its crop; Dolly
   out and Orbit left/right first make the end picture with an image edit on the same key. GET /api/presets
   marks each camera move with "keyframe": {"kind":"crop"} | {"kind":"view","model":"<edit model id>"} | null (words).

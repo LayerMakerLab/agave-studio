@@ -32,6 +32,9 @@
     unknown_model: 'That model is not in this studio.',
     prompt_required: 'Type a prompt first.',
     too_many_jobs: 'Too many jobs are running. Wait for some to finish.',
+    no_model_fits: 'No model here takes this. Use fewer pictures, or turn off Keep my model.',
+    shot_busy: 'Two shots are being written already. Wait for one to finish.',
+    picture_unreadable: 'A picture could not be read. Use a PNG, JPEG or WebP.',
   };
 
   const PROMPT_HINT = {
@@ -86,6 +89,9 @@
     retried: new Set(), // failed job ids already run again this session
     audioPicked: false, // Audio on/off picked by you (else each model's default)
     lookOk: new Set(), // "picture|look" pairs that animate as they are (the look is on the picture, or you said so)
+    shotInfo: null, // GET /api/shot: who writes and fal's price for one call
+    shot: null, // the last written shot: { idea, prompt, camera, before } (before: the form as it was, for Undo)
+    shotBusy: false,
     editRev: null, // revision of the engine's saved timeline the local copy is based on
     editBase: new Set(), // clip urls of that saved timeline
   };
@@ -99,6 +105,13 @@
   const $ = (sel) => document.querySelector(sel);
   const els = {
     form: $('#composer'),
+    shotRow: $('#shotRow'),
+    shotWrite: $('#shotWrite'),
+    shotKeep: $('#shotKeep'),
+    shotRewrite: $('#shotRewrite'),
+    shotWarn: $('#shotWarn'),
+    shotNote: $('#shotNote'),
+    shotUndo: $('#shotUndo'),
     lookAsk: $('#lookAsk'),
     lookAskText: $('#lookAskText'),
     lookApply: $('#lookApply'),
@@ -277,9 +290,9 @@
   const currentMode = () => MODES[state.mode];
   // @tags of saved Elements in the prompt (same rule as the engine: not right after a letter, so emails are skipped).
   const TAG_RE = /(^|[^A-Za-z0-9])@([A-Za-z0-9][A-Za-z0-9_-]*)/g;
-  function taggedElements() {
+  function taggedElements(text = els.prompt.value) {
     const out = [];
-    for (const m of els.prompt.value.matchAll(TAG_RE)) {
+    for (const m of text.matchAll(TAG_RE)) {
       const tag = m[2].toLowerCase().replace(/[-_]+$/, '');
       const e = state.elements.find((x) => x.tag === tag);
       if (e && !out.includes(e)) out.push(e);
@@ -441,7 +454,8 @@
   // US cents for one job with the current model and options, from the provider list price (rounded up).
   function jobCents() {
     const c = state.chips;
-    return priceCents(selectedModel(), c.duration, c.resolution, c.audio, cameraPlan());
+    const m = selectedModel();
+    return priceCents(m, c.duration, c.resolution, c.audio, cameraPlan(), m ? refCountFor(m) : 0);
   }
   // The same price for a request already sent (Run again), or null when the model lists no dollar price. It applies
   // the engine's own rules: an option the request left out is the model's first listed value, and image to video
@@ -451,16 +465,19 @@
     if (!m) return null;
     const pick = (v, key) => (v === null || v === undefined ? ((m.params && m.params[key]) || [])[0] : v);
     const plan = (m.max_refs || 0) > 0 ? null : cameraPlanFor(m, req.camera, req.mode);
-    return priceCents(m, pick(req.duration, 'duration'), pick(req.resolution, 'resolution'), pick(req.audio, 'audio'), plan);
+    const pics = new Set([req.image_url, ...(req.image_urls || [])].filter(Boolean));
+    for (const e of taggedElements(req.prompt || '')) e.images.forEach((i) => pics.add(i));
+    return priceCents(m, pick(req.duration, 'duration'), pick(req.resolution, 'resolution'), pick(req.audio, 'audio'), plan, pics.size);
   }
-  function priceCents(m, duration, resolution, audioOn, plan) {
+  // `pics` is how many pictures go along: some edit models bill each one.
+  function priceCents(m, duration, resolution, audioOn, plan, pics) {
     const p = m && m.price;
     if (!p) return null;
     const audio = audioOn === null || audioOn === undefined ? null : (audioOn ? 'on' : 'off');
     const rate = (audio && p.by_audio && p.by_audio[audio]) || (p.by_resolution && p.by_resolution[resolution]) || p.usd;
     const units = p.per === 'second' ? duration : 1;
     if (!units) return null;
-    const micro = Math.round(rate * units * 1e6);
+    const micro = Math.round((rate * units + (p.per_ref || 0) * pics) * 1e6);
     return Math.max(1, Math.ceil(micro / 1e4)) + keyframeCents(plan);
   }
   // What a generate request sends for Agave's spend log: the list-price estimate the studio shows (rounded up to the
@@ -490,6 +507,7 @@
   // Cost before every paid step: the provider list price on your own key.
   function renderCost() {
     renderCameraHint();
+    renderShot();
     const n = Number(els.countSel.value) || 1;
     const one = jobCents();
     const c = one === null ? null : one * n;
@@ -593,6 +611,7 @@
   function setMode(id) {
     els.lookAsk.hidden = true;
     if (!MODES[id]) return;
+    clearShot();
     leaveBoard();
     state.mode = id;
     const md = MODES[id];
@@ -941,6 +960,145 @@
       state.busy = false;
       els.generate.disabled = false;
     }
+  }
+
+  // ---------- set up the shot ----------
+  // Sends the idea (and the composer's pictures) to a language model on the user's fal key, which picks the model and
+  // its settings from what Agave knows about it (gateway/guides.toml) and warns when that model can't do what was asked.
+  // The words stay as typed unless Rewrite my words is ticked. The answer only fills the form: nothing is generated
+  // until Generate is pressed, and Undo puts the form back.
+  const shotCents = () => {
+    const usd = state.shotInfo && state.shotInfo.usd;
+    return usd ? Math.max(1, Math.ceil(Math.round((ownRefs().length ? usd.pictures : usd.text) * 1e6) / 1e4)) : 0;
+  };
+  function renderShot() {
+    const md = currentMode();
+    // A recipe writes its own prompt around the words.
+    const on = !!state.shotInfo && (md.modality === 'image' || md.modality === 'video') && !(md.modality === 'image' && els.recipe.value);
+    els.shotRow.hidden = !on;
+    if (!on || state.shotBusy) return;
+    const cents = shotCents();
+    const again = state.shot && els.prompt.value === state.shot.prompt;
+    const rewrite = els.shotRewrite.checked;
+    els.shotWrite.textContent = `${rewrite ? (again ? 'Write it again' : 'Write the shot') : (again ? 'Set it up again' : 'Set up the shot')} · ${cents}¢`;
+    els.shotWrite.title = `${state.shotInfo.writer} picks the model and its settings from your idea${ownRefs().length ? ' and pictures' : ''}${rewrite ? ' and writes a new prompt' : '; your words stay as they are'}. ${cents}¢ on your fal key. Nothing is generated until you press Generate.`;
+  }
+  function clearShot() {
+    state.shot = null;
+    els.shotUndo.hidden = true;
+    shotNote('');
+  }
+  function shotNote(msg, tone) {
+    els.shotNote.textContent = msg;
+    els.shotNote.className = 'shot-note' + (tone ? ' ' + tone : '');
+    els.shotWarn.textContent = '';
+  }
+  const formNow = () => ({ prompt: els.prompt.value, model: els.model.value, chips: { ...state.chips }, audioPicked: state.audioPicked, camera: els.camera.value });
+  function fillForm(f) {
+    els.prompt.value = f.prompt;
+    if ([...els.model.options].some((o) => o.value === f.model)) els.model.value = f.model;
+    state.chips = { ...f.chips };
+    state.audioPicked = f.audioPicked;
+    if (!els.cameraWrap.hidden) els.camera.value = f.camera;
+    els.lookAsk.hidden = true;
+    autosize();
+    renderChips();
+    syncRefMode();
+    renderCost();
+    writeHash();
+  }
+
+  async function writeShot() {
+    if (state.busy) return;
+    // Pressed again on the same words: start from the idea and the form as it was, not from its own answer.
+    const again = state.shot && els.prompt.value === state.shot.prompt ? state.shot : null;
+    const before = again ? again.before : formNow();
+    const idea = again ? again.idea : els.prompt.value.trim();
+    if (!idea) {
+      shotNote('Type your idea first, in a few plain words.', 'warn');
+      els.prompt.focus();
+      return;
+    }
+    const md = currentMode();
+    const body = { idea, mode: effectiveMode(), image_urls: ownRefs() };
+    const rewrite = els.shotRewrite.checked;
+    if (rewrite) body.rewrite = true;
+    if (els.shotKeep.checked && els.model.value) body.model = els.model.value;
+    if (md.style && els.style.value) body.style = els.style.value;
+    // A move it picked last time is its own to change; one you picked stays.
+    const camera = again && els.camera.value === again.camera ? again.before.camera : els.camera.value;
+    if (md.camera && camera) body.camera = camera;
+    const asked = JSON.stringify([state.mode, effectiveMode(), ownRefs(), els.prompt.value]);
+
+    state.busy = true;
+    state.shotBusy = true;
+    els.generate.disabled = true;
+    els.shotWrite.disabled = true;
+    els.shotUndo.hidden = true;
+    els.prompt.readOnly = true;
+    els.shotWrite.textContent = rewrite ? 'Writing the shot...' : 'Setting up the shot...';
+    shotNote('');
+    try {
+      const r = await call('/api/shot', { method: 'POST', body });
+      const shot = r.ok && r.data && r.data.shot;
+      if (!shot) { shotRefused(r); return; }
+      if (JSON.stringify([state.mode, effectiveMode(), ownRefs(), els.prompt.value]) !== asked) {
+        shotNote('The form changed while it was working, so nothing was filled in.', 'warn');
+        return;
+      }
+      const chips = { ...state.chips };
+      for (const k of ['aspect', 'duration', 'resolution', 'audio']) if (shot[k] !== null && shot[k] !== undefined) chips[k] = shot[k];
+      fillForm({
+        prompt: shot.prompt, model: shot.model, chips, camera: shot.camera || camera || '',
+        audioPicked: before.audioPicked || (shot.audio !== null && shot.audio !== undefined),
+      });
+      state.shot = { idea, prompt: shot.prompt, camera: els.camera.value, before, rewrite };
+      const why = shot.why || 'Picked for this idea.';
+      shotNote(why.includes(modelName(shot.model)) ? why : `${modelName(shot.model)}: ${why}`);
+      els.shotWarn.textContent = shot.warning || '';
+      els.shotUndo.hidden = false;
+      setStatus('');
+    } catch (_) {
+      setOffline(true);
+      shotNote('Could not reach the engine.', 'err');
+    } finally {
+      state.busy = false;
+      state.shotBusy = false;
+      els.generate.disabled = false;
+      els.shotWrite.disabled = false;
+      els.prompt.readOnly = false;
+      if (state.shot) els.shotUndo.hidden = false;
+      renderShot();
+    }
+  }
+
+  function shotRefused(r) {
+    const d = r.data || {};
+    const paid = typeof d.usd === 'number' ? ` It may have cost ${Math.ceil(Math.round(d.usd * 1e6) / 1e4)}¢.` : '';
+    if (r.status === 412 && d.error === 'missing_key') {
+      shotNote(`Add ${d.key} in Settings to set up shots.`, 'warn');
+      openSettings(d.key);
+    } else if (d.error === 'writer_refused') {
+      const why = d.status === 401 ? 'fal refused FAL_KEY. Check it in Settings.'
+        : d.status === 402 || d.status === 403 ? 'fal refused this. Check the key and the credit on your fal account.'
+          : d.status === 429 ? 'fal is limiting requests on your key. Wait, then try again.'
+            : d.status === 0 ? 'Could not reach fal. Check your connection.' : `fal refused this (HTTP ${d.status}).`;
+      shotNote(`${why} Nothing was charged.`, 'err');
+    } else if (d.error === 'writer_lost') shotNote(`fal did not answer in time. Your form is unchanged.${paid}`, 'err');
+    else if (d.error === 'bad_answer') shotNote(`The answer could not be used, so your form is unchanged.${paid} Try again, or say it another way.`, 'err');
+    else if (d.error === 'still_first') shotNote('Picture before video: make a still first, then press Animate on it. (You can turn this off in Settings.)', 'warn');
+    else if (d.error === 'too_many_refs') shotNote(`It looks at up to ${d.max} pictures; the form has ${d.got}.`, 'warn');
+    else shotNote(ERRORS[d.error] || `The shot was not set up (${d.error || r.status}).`, 'err');
+  }
+
+  function undoShot() {
+    if (!state.shot) return;
+    // Words that were never rewritten are yours: what you typed since stays.
+    const { before, rewrite } = state.shot;
+    const prompt = rewrite ? before.prompt : els.prompt.value;
+    clearShot();
+    fillForm({ ...before, prompt });
+    els.prompt.focus();
   }
 
   // ---------- looks on image to video ----------
@@ -3825,7 +3983,11 @@
     els.style.addEventListener('change', () => { els.lookAsk.hidden = true; });
     els.camera.addEventListener('change', renderCost);
     els.ref.addEventListener('input', () => { els.lookAsk.hidden = true; });
+    els.shotWrite.addEventListener('click', writeShot);
+    els.shotUndo.addEventListener('click', undoShot);
+    els.shotRewrite.addEventListener('change', renderShot);
     els.recipe.addEventListener('change', () => {
+      renderShot();
       if (els.recipe.value && els.recipe.value !== 'sheet' && !refActive()) setStatus('This recipe works from a reference image: add one.', 'warn');
     });
     els.retryAll.addEventListener('click', runFailedAgain);
@@ -3857,7 +4019,7 @@
     els.pipeFile.addEventListener('change', () => { uploadPipePhoto(els.pipeFile.files[0]); els.pipeFile.value = ''; });
 
     els.form.addEventListener('submit', submit);
-    els.prompt.addEventListener('input', autosize);
+    els.prompt.addEventListener('input', () => { autosize(); renderShot(); });
     els.prompt.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
         e.preventDefault();
@@ -3911,6 +4073,7 @@
     bindSetup();
     maybeFirstSetup();
     loadPipelines();
+    call('/api/shot').then((r) => { if (r.ok) { state.shotInfo = r.data; renderShot(); } }).catch(() => {});
     call('/api/health').then((r) => { els.testBanner.hidden = !(r.ok && r.data && r.data.fake_providers); }).catch(() => {});
   }
 

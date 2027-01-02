@@ -216,10 +216,12 @@ pub fn month(page: &Value) -> (f64, Vec<Value>) {
     (total, by.into_iter().take(20).map(|(e, c)| json!({"endpoint": e, "usd": c})).collect())
 }
 
-/// GET /api/spending: the week from the studio's own jobs (no call to fal).
+/// GET /api/spending: the week from the studio's own jobs and the shots it wrote (no call to fal).
 pub async fn spending(State(st): State<AppState>) -> Response {
     let now = now_unix();
-    Json(json!({"billing_key": st.keys.is_set(KEY), "test": st.fake.is_some(), "week": week(&st.jobs.list(), now)})).into_response()
+    let mut runs = st.jobs.list();
+    runs.extend(crate::shot::spent(&st, now.saturating_sub(LOOK_BACK)));
+    Json(json!({"billing_key": st.keys.is_set(KEY), "test": st.fake.is_some(), "week": week(&runs, now)})).into_response()
 }
 
 /// POST /api/spending/refresh: looks up waiting charges now, then reads fal's own 30-day total. Needs the page's

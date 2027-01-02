@@ -101,6 +101,15 @@
       <label class="sr" for="prompt">Prompt</label>
       <textarea id="prompt" rows="1" required maxlength="4000" placeholder="Describe the image or shot"></textarea>
 
+      <div id="shotRow" class="shot-row" hidden>
+        <button type="button" class="chip shot-write" id="shotWrite">Set up the shot</button>
+        <label class="shot-keep" title="Use the model picked below instead of choosing one"><input type="checkbox" id="shotKeep">Keep my model</label>
+        <label class="shot-keep" title="Also write a longer prompt for the model. In our blind test this did no better than plain words."><input type="checkbox" id="shotRewrite">Rewrite my words</label>
+        <p id="shotNote" class="shot-note" role="status" aria-live="polite"></p>
+        <p id="shotWarn" class="shot-note warn" role="status" aria-live="polite"></p>
+        <button type="button" class="look-skip" id="shotUndo" hidden>Undo</button>
+      </div>
+
       <div class="row chips">
         <label class="chip model-chip"><span class="k">Model</span><select id="model"></select></label>
         <label class="chip" hidden><span class="k">Aspect</span><select id="aspect"></select></label>

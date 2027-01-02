@@ -33,6 +33,9 @@ pub struct Price {
     /// Rate with native audio "on" or "off", for models that bill audio separately (Kling 3.0, Kling O3, Veo 3.1).
     #[serde(default)]
     pub by_audio: BTreeMap<String, f64>,
+    /// Added for each picture sent along, for edit models that bill them (Seedream 5.5 Edit). The page adds it.
+    #[serde(default)]
+    pub per_ref: f64,
 }
 
 impl Price {
@@ -81,7 +84,7 @@ pub struct ModelDef {
 impl ModelDef {
     /// Public JSON shape from the contract. `ready` means the key slot is set.
     pub fn view(&self, ready: bool) -> Value {
-        let price = self.price.as_ref().map(|p| json!({"per": p.per, "usd": p.usd, "by_resolution": p.by_resolution, "by_audio": p.by_audio}));
+        let price = self.price.as_ref().map(|p| json!({"per": p.per, "usd": p.usd, "by_resolution": p.by_resolution, "by_audio": p.by_audio, "per_ref": p.per_ref}));
         json!({
             "id": self.id,
             "name": self.name,
@@ -148,6 +151,9 @@ impl Registry {
                 if !ok_rate(p.usd) || !p.by_resolution.values().chain(p.by_audio.values()).all(|&r| ok_rate(r) && r <= p.usd) {
                     return Err(format!("{}: price rates must be positive and usd must be the highest", m.id));
                 }
+                if !(0.0..1.0).contains(&p.per_ref) || (p.per_ref > 0.0 && (p.per != "image" || m.max_refs == 0)) {
+                    return Err(format!("{}: per_ref is for picture models that take reference pictures", m.id));
+                }
                 if !p.by_audio.is_empty()
                     && (!p.by_audio.keys().all(|k| k == "on" || k == "off") || m.params.audio.is_empty() || !p.by_resolution.is_empty())
                 {
@@ -188,6 +194,11 @@ mod tests {
         assert_eq!(o3.price.as_ref().expect("priced").rate(None, o3.params.audio.first().copied()), 0.084);
         let veo = reg.get("fal/veo-3.1-t2v").expect("veo");
         assert_eq!(veo.price.as_ref().expect("priced").rate(Some("1080p"), Some(false)), 0.20);
+        // Kling 4.0 has no sound switch; its price goes by resolution.
+        let k4 = reg.get("fal/kling-4-i2v").expect("kling 4");
+        assert!(k4.end_frame && k4.params.audio.is_empty());
+        assert_eq!(k4.price.as_ref().expect("priced").rate(k4.params.resolution.first().map(String::as_str), None), 0.235);
+        assert_eq!(reg.get("fal/seedream-5.5-edit").and_then(|m| m.price.as_ref()).map(|p| p.per_ref), Some(0.012));
         for m in ["fal/kling-3-pro-t2v", "fal/kling-3-standard-i2v", "fal/kling-o3-i2v"] {
             let d = &reg.get(m).expect(m).params.duration;
             assert_eq!(d.first(), Some(&5), "{m}: 5 s stays the default");

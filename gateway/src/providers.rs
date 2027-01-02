@@ -197,8 +197,41 @@ fn default_ext(kind: &str) -> &'static str {
 
 pub struct Fal;
 
+/// Seedream 5.5's size in pixels for a shape and a tier. fal bills by pixels (model page 2027-01-01): up to 2,601,123 at
+/// the 1.5K price, 4,624,220 at the 2K price, 8,294,400 at the 4K price.
+fn seedream_55_size(aspect: &str, tier: &str) -> (u32, u32) {
+    let (wide, high) = match (aspect, tier) {
+        ("1:1", "1.5K") => (1536, 1536),
+        ("1:1", "4K") => (2880, 2880),
+        ("1:1", _) => (2048, 2048),
+        ("4:3" | "3:4", "1.5K") => (1760, 1320),
+        ("4:3" | "3:4", "4K") => (3264, 2448),
+        ("4:3" | "3:4", _) => (2368, 1776),
+        (_, "1.5K") => (2048, 1152),
+        (_, "4K") => (3840, 2160),
+        _ => (2560, 1440),
+    };
+    if matches!(aspect, "9:16" | "3:4") { (high, wide) } else { (wide, high) }
+}
+
 fn fal_input(r: &SubmitReq) -> Value {
     let aspect = r.aspect.as_deref().unwrap_or("16:9");
+    // Seedream 5.5 takes the size in pixels; an edit with no aspect (a look) is sized from the picture (fal schemas
+    // 2027-01-01). It has no seed field.
+    if r.endpoint.starts_with("bytedance/seedream/v5.5/") {
+        let tier = r.resolution.as_deref().unwrap_or("2K");
+        let size = if r.aspect.is_none() && r.endpoint.ends_with("/edit") {
+            json!(if tier == "1.5K" { "auto_1.5K" } else { "auto_2K" })
+        } else {
+            let (width, height) = seedream_55_size(aspect, tier);
+            json!({"width": width, "height": height})
+        };
+        let mut b = json!({"prompt": r.prompt, "image_size": size});
+        if !r.image_urls.is_empty() {
+            b["image_urls"] = json!(r.image_urls);
+        }
+        return b;
+    }
     // FLUX and Seedream 4 take a named image_size instead of aspect_ratio (fal API schemas, 2026-10-11).
     let mut body = if r.endpoint.starts_with("fal-ai/flux/") || r.endpoint.starts_with("fal-ai/bytedance/seedream/") {
         // No aspect on an edit (a look): Seedream Edit sizes the result from the picture ("auto", fal schema 2026-10-19).
@@ -224,6 +257,8 @@ fn fal_input(r: &SubmitReq) -> Value {
         if let Some(d) = r.duration {
             if r.endpoint.starts_with("fal-ai/veo3") {
                 b["duration"] = json!(format!("{d}s"));
+            } else if r.endpoint.starts_with("kling/v4/") {
+                b["duration"] = json!(d); // a number on Kling 4.0 (fal schema 2027-01-01)
             } else if !r.endpoint.starts_with("fal-ai/wan/") {
                 b["duration"] = json!(d.to_string());
             }
@@ -236,8 +271,8 @@ fn fal_input(r: &SubmitReq) -> Value {
             b["generate_audio"] = json!(a);
         }
         if let Some(img) = &r.image_url {
-            // Kling 3.0 image to video names the field start_image_url (fal API schema, 2026-10-11).
-            let field = if r.endpoint.starts_with("fal-ai/kling-video/v3/") { "start_image_url" } else { "image_url" };
+            // Kling 3.0 and 4.0 image to video name the field start_image_url (fal API schemas, 2026-10-11, 2027-01-01).
+            let field = if r.endpoint.starts_with("fal-ai/kling-video/v3/") || r.endpoint.starts_with("kling/v4/") { "start_image_url" } else { "image_url" };
             b[field] = json!(img);
         }
         // Multi-reference edit models (Nano Banana edit, Seedream edit) take image_urls.
@@ -1039,6 +1074,49 @@ mod tests {
         assert!(body.get("aspect_ratio").is_none());
         let body = fal_input(&req("fal-ai/nano-banana", "9:16"));
         assert_eq!(body["aspect_ratio"], "9:16");
+    }
+
+    #[test]
+    fn fal_seedream_55_sends_pixels_inside_the_price_tier() {
+        let mut r = req("bytedance/seedream/v5.5/text-to-image", "9:16");
+        r.seed = Some(7);
+        let b = fal_input(&r);
+        assert_eq!(b["image_size"], json!({"width": 1440, "height": 2560}));
+        assert!(b.get("seed").is_none() && b.get("aspect_ratio").is_none() && b.get("resolution").is_none());
+        for (tier, most) in [("1.5K", 2_601_123), ("2K", 4_624_220), ("4K", 8_294_400)] {
+            for aspect in ["16:9", "9:16", "1:1", "4:3", "3:4"] {
+                let (w, h) = seedream_55_size(aspect, tier);
+                assert!((921_600..=most).contains(&(w * h)), "{aspect} {tier}");
+                let (x, y) = aspect.split_once(':').unwrap();
+                assert_eq!(w * y.parse::<u32>().unwrap(), h * x.parse::<u32>().unwrap(), "{aspect} {tier}");
+            }
+        }
+        let mut r = req("bytedance/seedream/v5.5/edit", "1:1");
+        r.image_urls = vec!["https://x.test/a.png".into()];
+        r.resolution = Some("1.5K".into());
+        assert_eq!(fal_input(&r)["image_size"]["width"], 1536);
+        r.aspect = None;
+        assert_eq!(fal_input(&r)["image_size"], "auto_1.5K");
+        assert_eq!(fal_input(&r)["image_urls"][0], "https://x.test/a.png");
+    }
+
+    #[test]
+    fn fal_kling4_and_seedance_26_take_their_own_fields() {
+        let mut r = req("kling/v4/image-to-video", "16:9");
+        r.aspect = None;
+        r.duration = Some(5);
+        r.resolution = Some("1080p".into());
+        r.image_url = Some("https://x.test/a.png".into());
+        r.end_image_url = Some("https://x.test/b.png".into());
+        let b = fal_input(&r);
+        assert_eq!((&b["duration"], &b["resolution"]), (&json!(5), &json!("1080p")));
+        assert_eq!((&b["start_image_url"], &b["end_image_url"]), (&json!("https://x.test/a.png"), &json!("https://x.test/b.png")));
+        assert!(b.get("image_url").is_none() && b.get("generate_audio").is_none() && b.get("aspect_ratio").is_none());
+        r.endpoint = "bytedance/seedance-2.6/image-to-video".into();
+        r.end_image_url = None;
+        r.audio = Some(false);
+        let b = fal_input(&r);
+        assert_eq!((&b["duration"], &b["image_url"], &b["generate_audio"]), (&json!("5"), &json!("https://x.test/a.png"), &json!(false)));
     }
 
     #[test]

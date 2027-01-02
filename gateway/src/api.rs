@@ -25,11 +25,12 @@ use crate::promptcraft;
 use crate::providers::{self, SubmitReq};
 use crate::reframe;
 use crate::setup;
+use crate::shot;
 use crate::speech;
 use crate::state::AppState;
 use crate::studio::{self, Element, Project, StudioError};
 
-const MAX_PROMPT_CHARS: usize = 2000;
+pub(crate) const MAX_PROMPT_CHARS: usize = 2000;
 /// After @tags are expanded and the style prefix is added.
 const MAX_FINAL_PROMPT_CHARS: usize = 4000;
 /// A 3D job's words are only its name.
@@ -186,6 +187,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/keys", get(list_keys).post(set_key))
         .route("/api/voices", get(voices))
         .route("/api/generate", post(generate))
+        .route("/api/shot", get(shot::info).post(shot::write))
         .route("/api/jobs", get(list_jobs))
         .route("/api/jobs/{id}", get(get_job))
         .route("/api/uploads", post(upload).layer(DefaultBodyLimit::max(studio::MAX_UPLOAD_BYTES * 4 / 3 + 4096)))
@@ -344,7 +346,7 @@ fn choose<T: PartialEq + Clone>(requested: Option<&T>, allowed: &[T], name: &str
 
 /// Image inputs: https URLs (fetched with SSRF checks in media::load_image), base64 data:image URIs,
 /// or a file the gateway saved under /outputs. Plain http and every other scheme are refused.
-fn valid_image_src(s: &str) -> bool {
+pub(crate) fn valid_image_src(s: &str) -> bool {
     if s.starts_with("data:image/") {
         return s.split_once(',').is_some_and(|(meta, _)| meta.ends_with(";base64"));
     }
@@ -572,7 +574,7 @@ pub(crate) fn submit_generate(st: &AppState, req: GenerateReq) -> Result<Job, Re
         // The list price for these options (a keyframed move's picture edit is in the page's estimate, not here).
         cost: Some(
             jobs::Cost {
-                unit_price: model.price.as_ref().map(|p| p.rate(resolution.as_deref(), audio)),
+                unit_price: model.price.as_ref().map(|p| p.rate(resolution.as_deref(), audio) + p.per_ref * image_urls.len() as f64),
                 unit: model.price.as_ref().map(|p| p.per.clone()),
                 credits: model.provider_credits,
                 test: st.fake.is_some(),
@@ -1214,6 +1216,23 @@ mod tests {
         // A plain POST with no cookie is refused like every other change.
         let bare = Request::builder().method("POST").uri("/api/spending/refresh").header("host", "127.0.0.1:4170")
             .header("content-type", "application/json").body(Body::from("{}")).unwrap();
+        assert_eq!(app.oneshot(bare).await.expect("response").status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn writing_a_shot_needs_the_page_and_a_key() {
+        let app = router(AppState::for_tests("api_shot"));
+        let v = body_json(app.clone().oneshot(get_req("/api/shot")).await.expect("response")).await;
+        assert_eq!((v["ready"].as_bool(), v["usd"]["text"].as_f64()), (Some(false), Some(0.01)));
+        let idea = r#"{"idea":"a red bicycle on a foggy pier","mode":"t2i"}"#;
+        let resp = app.clone().oneshot(post_json("/api/shot", idea)).await.expect("response");
+        assert_eq!(resp.status(), StatusCode::PRECONDITION_FAILED);
+        assert_eq!(body_json(resp).await["key"], "FAL_KEY");
+        let resp = app.clone().oneshot(post_json("/api/shot", "[]")).await.expect("response");
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        // It spends money, so a page or program without this launch's cookie can't call it.
+        let bare = Request::builder().method("POST").uri("/api/shot").header("host", "127.0.0.1:4170")
+            .header("content-type", "application/json").body(Body::from(idea)).unwrap();
         assert_eq!(app.oneshot(bare).await.expect("response").status(), StatusCode::FORBIDDEN);
     }
 
